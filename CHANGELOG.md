@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Experimental: Kalico on the main and nozzle MCUs (`t113 mcu-kalico`, menu 41-43).**
+  - `build` copies the stock `mcu0_120_G32` and `noz0_130_G30` files from the printer's staged firmware set and runs Kalico's `scripts/k2_mcu_firmware.py` (kalico-k2pro). It installs `gcc-arm-none-eabi` when missing and writes `~/k2oh-mcu-kalico/out`. Nothing is flashed.
+  - `flash` makes a firmware set `kalico-<main>-<nozzle>` in the printer's library: a copy of the stock set with the two files replaced, SHA-256 checked after upload, with a manifest that records its base. It stages the set and applies it through `mcu-fw apply`, which stops Klipper only when idle and runs Creality's own updater. It needs the typed confirmation `FLASH KALICO MCU`; `--yes` does not cover it.
+  - `restore` stages the base set again, or slot B's original files, and applies it.
+  - Klipper needs the native host configuration for this firmware. Not yet tested on hardware. Tests: `tests/test_t113_mcu_kalico.sh`.
 - **HelixScreen from the K2-OpenHost fork** ([MzTechnology97/helixscreen](https://github.com/MzTechnology97/helixscreen), `1.0.6-k2oh.N`). The T113 bootstrap now downloads the fork's latest release (`helixscreen-k2-<tag>.tar.gz` and `install.sh`) instead of upstream's. The fork reads Kalico's CFS data (colours after a spool swap, tool map, remaining filament), keeps the boot wait on the host's Moonraker across updates, skips the T113 camera server, and its in-app updates come from the fork's releases.
 - **Host fan from Klipper (`install host-fan`, menu 36).** For Kalico's `[host_fan]` (kalico-k2pro #74), which drives the CM5's CPU fan (hwmon `pwmfan`, `cpu-thermal` zone). It installs:
   - `/etc/udev/rules.d/99-k2oh-host-fan.rules`: group write access to `pwm1` and to the zone's `mode`;
