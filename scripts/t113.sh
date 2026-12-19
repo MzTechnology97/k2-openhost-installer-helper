@@ -912,9 +912,14 @@ This replaces Creality's firmware on the main board and the nozzle board.
 The Creality loader stays on both boards: '$0 mcu-kalico restore' flashes
 the stock files back, and slot A flashes its own files at its next boot.
 
-Klipper on this host must use the native configuration (load_cell_probe
-instead of prtouch, Kalico's motor and Z-align commands). With the current
-Creality-protocol configuration Klipper will not start until you restore.
+Klipper on this host must use the native configuration: in printer.cfg
+include macros/native_mcu.cfg instead of macros/prtouch.cfg ('./helper.sh config
+install' copies it). With the Creality-protocol configuration Klipper will
+not start until you restore.
+
+The native probe finds the real nozzle contact, so the first layer moves:
+on the reference K2 Pro [load_cell_probe] z_offset 0.040 (SAVE_CONFIG block)
+gave the stock first layer with the slicer offsets unchanged.
 
 The flash itself is Creality's sequence (power-cycle of the MCU rail,
 mcu_update), run by k2oh-mcu-fw once Klipper is stopped and idle.
@@ -937,8 +942,8 @@ mcu_kalico_flash() {
     source="$(kalico_stock_source)"
     base="${source%%|*}"
     src="${source#*|}"
-    if grep -rqs '^\[prtouch' "${HOME}/printer_data/config"; then
-        warn "printer_data/config still has a [prtouch] section (Creality protocol)"
+    if ! grep -Eqs '^\[include (macros/)?native_mcu\.cfg\]' "$CONFIG_DIR/printer.cfg"; then
+        warn "printer.cfg does not include macros/native_mcu.cfg yet (it still uses the Creality protocol)"
     fi
     kalico_flash_warning
     info "main board  : $main_file"
