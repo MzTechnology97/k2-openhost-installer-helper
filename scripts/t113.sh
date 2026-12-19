@@ -10,6 +10,10 @@
 #   mcu-fw ARGS   run k2oh-mcu-fw on the printer (update, list, status, ...);
 #                 custom --cfs-image paths are local CM5 files and are uploaded
 #                 to the T113 after SHA-256 verification
+#   mcu-kalico build|flash|restore|status
+#                 EXPERIMENTAL: build Kalico for the main and nozzle MCUs on
+#                 this host, flash it through k2oh-mcu-fw, or flash the stock
+#                 Creality files back
 #   link          connect this host to k2oh-ctl on the printer: token,
 #                 [k2_t113] host, Moonraker power device for the MCU rail
 #   update [--revert]
@@ -817,6 +821,202 @@ cmd_update() {
     fi
 }
 
+# --- Kalico on the main and nozzle MCUs (experimental) ---------------------
+#
+# Kalico's scripts/k2_mcu_firmware.py builds the two boards' firmware on this
+# host and packs it behind the stock application, the way Creality's loader
+# and mcu_update accept it. Flashing goes through k2oh-mcu-fw like a Creality
+# release: the images become a firmware set "kalico-..." in the printer's
+# library (a copy of the stock set with the two files replaced), the set is
+# staged and applied. 'restore' stages the stock set again and applies it.
+# The Creality loader stays on the boards, so the stock files always flash back.
+MCU_LIBRARY="/mnt/UDISK/.k2openhost/mcu-fw"
+KALICO_FW_DIR="${K2OH_KALICO_FW_DIR:-${HOME}/k2oh-mcu-kalico}"
+KALICO_BOOTS=(mcu0_120_G32 noz0_130_G30)
+
+kalico_staged_set() { t113_ssh "cat '$MCU_LIBRARY/staged' 2>/dev/null" || true; }
+
+kalico_set_base() {
+    # Stock set a kalico-* set was made from ("" = slot B's original files).
+    t113_ssh "python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(\"base\", \"\"))' '$MCU_LIBRARY/$1/manifest.json'"
+}
+
+kalico_stock_source() {
+    # Prints "<base>|<folder with the stock F012 and cfs files>" on the printer.
+    local staged base
+    staged="$(kalico_staged_set)"
+    if [[ "$staged" == kalico-* ]]; then
+        base="$(kalico_set_base "$staged")"
+    else
+        base="$staged"
+    fi
+    [[ -z "$base" || "$base" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected firmware set name '$base'"
+    if [[ -n "$base" ]]; then
+        echo "$base|$MCU_LIBRARY/$base"
+    else
+        echo "|/rom/usr/share/klipper/fw"
+    fi
+}
+
+kalico_set_name() {
+    # kalico-<main tag>-<nozzle tag> from the built file names
+    local main nozzle
+    main="$(sed -n 's/^mcu0_120_G32-kal0_\([0-9a-f]\{3\}\)_\([0-9a-f]\{3\}\)\.bin$/\1\2/p' <<<"$1")"
+    nozzle="$(sed -n 's/^noz0_130_G30-kal0_\([0-9a-f]\{3\}\)_\([0-9a-f]\{3\}\)\.bin$/\1\2/p' <<<"$2")"
+    [[ -n "$main" && -n "$nozzle" ]] || die "unexpected image names: $1 $2"
+    echo "kalico-${main}-${nozzle}"
+}
+
+kalico_built() {
+    # Prints "<file> <sha256>" for main then nozzle, from the last build
+    local summary="$KALICO_FW_DIR/out/summary.json"
+    [[ -f "$summary" ]] || die "no build yet: run '$0 mcu-kalico build' first"
+    python3 - "$summary" <<'EOF'
+import json, sys
+s = json.load(open(sys.argv[1]))
+for t in ("main", "nozzle"):
+    print(s[t]["file"], s[t]["sha256"])
+EOF
+}
+
+mcu_kalico_build() {
+    local script="$KLIPPER_DIR/scripts/k2_mcu_firmware.py" source src boot name stock_dir
+    [[ -f "$script" ]] || die "$KLIPPER_DIR has no scripts/k2_mcu_firmware.py: update Kalico first"
+    command -v arm-none-eabi-gcc >/dev/null || apt_install gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
+    connect
+    source="$(kalico_stock_source)"
+    src="${source#*|}"
+    step "Copying the stock MCU files from the printer ($src/F012)"
+    stock_dir="$KALICO_FW_DIR/stock"
+    rm -rf "$stock_dir"
+    mkdir -p "$stock_dir"
+    for boot in "${KALICO_BOOTS[@]}"; do
+        name="$(t113_ssh "cd '$src/F012' && ls ${boot}-*.bin" 2>/dev/null | grep -v -- '-kal0_' || true)"
+        [[ -n "$name" && "$name" != *$'\n'* ]] || die "need exactly one stock ${boot}-*.bin in $src/F012"
+        t113_ssh "cat '$src/F012/$name'" > "$stock_dir/$name"
+        info "$name"
+    done
+    step "Building Kalico for the main and nozzle MCUs from $KLIPPER_DIR"
+    rm -rf "$KALICO_FW_DIR/out"
+    nice -n 19 python3 "$script" --stock-dir "$stock_dir" --out "$KALICO_FW_DIR/out"
+    ok "images in $KALICO_FW_DIR/out; nothing was flashed ('$0 mcu-kalico flash')"
+}
+
+kalico_flash_warning() {
+    cat <<EOF
+
+${C_RED}==================================================================${C_NC}
+${C_RED}  EXPERIMENTAL: Kalico firmware on the K2 main and nozzle MCUs${C_NC}
+${C_RED}==================================================================${C_NC}
+This replaces Creality's firmware on the main board and the nozzle board.
+The Creality loader stays on both boards: '$0 mcu-kalico restore' flashes
+the stock files back, and slot A flashes its own files at its next boot.
+
+Klipper on this host must use the native configuration: in printer.cfg
+include macros/native_mcu.cfg instead of macros/prtouch.cfg ('./helper.sh config
+install' copies it). With the Creality-protocol configuration Klipper will
+not start until you restore.
+
+The native probe finds the real nozzle contact, so the first layer moves:
+on the reference K2 Pro [load_cell_probe] z_offset 0.040 (SAVE_CONFIG block)
+gave the stock first layer with the slicer offsets unchanged.
+
+The flash itself is Creality's sequence (power-cycle of the MCU rail,
+mcu_update), run by k2oh-mcu-fw once Klipper is stopped and idle.
+
+This operation is NOT covered by --yes / unattended mode.
+EOF
+}
+
+mcu_kalico_flash() {
+    local built main_file main_sha noz_file noz_sha source base src set tmp f sha remote ack
+    built="$(kalico_built)"
+    read -r main_file main_sha < <(sed -n 1p <<<"$built")
+    read -r noz_file noz_sha < <(sed -n 2p <<<"$built")
+    for f in "$main_file:$main_sha" "$noz_file:$noz_sha"; do
+        sha="$(sha256sum "$KALICO_FW_DIR/out/${f%%:*}" | awk '{print $1}')"
+        [[ "$sha" == "${f#*:}" ]] || die "${f%%:*} changed since the build"
+    done
+    set="$(kalico_set_name "$main_file" "$noz_file")"
+    connect
+    source="$(kalico_stock_source)"
+    base="${source%%|*}"
+    src="${source#*|}"
+    if ! grep -Eqs '^\[include (macros/)?native_mcu\.cfg\]' "$CONFIG_DIR/printer.cfg"; then
+        warn "printer.cfg does not include macros/native_mcu.cfg yet (it still uses the Creality protocol)"
+    fi
+    kalico_flash_warning
+    info "main board  : $main_file"
+    info "nozzle board: $noz_file"
+    info "set         : $set (from ${base:-slot B original})"
+    printf '    To continue, type exactly: %sFLASH KALICO MCU%s\n    > ' "$C_YELLOW" "$C_NC"
+    read -r ack || ack=""
+    [[ "$ack" == "FLASH KALICO MCU" ]] || { warn "Kalico MCU flash cancelled."; return 0; }
+
+    step "Preparing the firmware set $set on the printer"
+    tmp="$MCU_LIBRARY/$set.tmp"
+    t113_ssh "set -e; rm -rf '$tmp'; mkdir -p '$tmp'; cp -a '$src/F012' '$src/cfs' '$tmp/';
+              rm -f '$tmp'/F012/mcu0_120_G32-*.bin '$tmp'/F012/noz0_130_G30-*.bin"
+    for f in "$main_file:$main_sha" "$noz_file:$noz_sha"; do
+        t113_ssh "cat > '$tmp/F012/${f%%:*}'" < "$KALICO_FW_DIR/out/${f%%:*}"
+        remote="$(t113_ssh "sha256sum '$tmp/F012/${f%%:*}'" | awk '{print $1}')"
+        [[ "$remote" == "${f#*:}" ]] || { t113_ssh "rm -rf '$tmp'"; die "upload of ${f%%:*} is corrupted"; }
+    done
+    t113_ssh "python3 - '$tmp' '$set' '$base'" <<'EOF'
+import hashlib, json, os, sys, time
+root, name, base = sys.argv[1:4]
+files = {}
+for sub in ("F012", "cfs"):
+    for d, _dirs, names in os.walk(os.path.join(root, sub)):
+        for n in names:
+            if n.endswith((".bin", "version.json", "version.json.k2oh")):
+                p = os.path.join(d, n)
+                with open(p, "rb") as f:
+                    files[os.path.relpath(p, root)] = hashlib.sha256(f.read()).hexdigest()
+manifest = {"version": name, "board": "CR0CN200400C10", "model": "F012", "base": base,
+            "source": "Kalico MCU build (installer helper mcu-kalico)", "files": files,
+            "downloaded": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+with open(os.path.join(root, "manifest.json"), "w") as f:
+    json.dump(manifest, f, indent=2, sort_keys=True)
+EOF
+    t113_ssh "set -e; rm -rf '$MCU_LIBRARY/$set'; mv '$tmp' '$MCU_LIBRARY/$set'; k2oh-mcu-fw stage '$set'"
+    ok "staged $set; flashing with Creality's updater"
+    cmd_mcu_fw apply
+}
+
+mcu_kalico_restore() {
+    local staged base
+    connect
+    staged="$(kalico_staged_set)"
+    [[ "$staged" == kalico-* ]] || die "no Kalico set is staged (staged: ${staged:-slot B original}); nothing to restore"
+    base="$(kalico_set_base "$staged")"
+    info "This flashes Creality's firmware (${base:-slot B original}) back on the main and nozzle MCUs."
+    confirm "Restore the stock MCU firmware?" n || return 0
+    if [[ -n "$base" ]]; then
+        t113_ssh "k2oh-mcu-fw stage '$base'"
+    else
+        t113_ssh "k2oh-mcu-fw unstage"
+    fi
+    cmd_mcu_fw apply
+}
+
+cmd_mcu_kalico() {
+    case "${1:-}" in
+        build) mcu_kalico_build ;;
+        flash) mcu_kalico_flash ;;
+        restore) mcu_kalico_restore ;;
+        status)
+            if [[ -f "$KALICO_FW_DIR/out/summary.json" ]]; then
+                info "last build:"
+                kalico_built | while read -r f s; do info "  $f  $s"; done
+            fi
+            connect
+            t113_ssh "k2oh-mcu-fw status"
+            ;;
+        *) die "usage: $0 mcu-kalico build|flash|restore|status" ;;
+    esac
+}
+
 if [[ "${K2OH_T113_LIB_ONLY:-0}" == "1" ]]; then
     return 0 2>/dev/null || exit 0
 fi
@@ -830,8 +1030,9 @@ case "${1:-}" in
     boot-a) cmd_boot_a ;;
     host) cmd_host "${2:-}" ;;
     mcu-fw) shift; cmd_mcu_fw "$@" ;;
+    mcu-kalico) shift; cmd_mcu_kalico "$@" ;;
     link) cmd_link ;;
     update) shift; cmd_update "$@" ;;
     timezone) cmd_timezone ;;
-    *) sed -n '2,19p' "$0"; exit 2 ;;
+    *) sed -n '2,23p' "$0"; exit 2 ;;
 esac

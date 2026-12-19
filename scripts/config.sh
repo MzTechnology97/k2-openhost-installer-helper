@@ -25,6 +25,7 @@ if [[ -d "$PROFILE_DIR/macros" ]]; then
         macros/motor_control.cfg
         macros/k2_t113.cfg
         macros/prtouch.cfg
+        macros/native_mcu.cfg
         macros/cartographer.cfg
         macros/host_fan.cfg
         macros/overrides.cfg

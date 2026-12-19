@@ -54,6 +54,7 @@ Existing files are never overwritten: folders are renamed with a date, files are
 | `./helper.sh t113 install` | 24 | writes slot B on the T113 (printer idle) |
 | `./helper.sh t113 update` | 33 | updates K2-OpenHost's programs on slot B |
 | `./helper.sh t113 mcu-fw update` | 31 | MCU, motor and CFS firmware with Creality's tools |
+| `./helper.sh t113 mcu-kalico build` / `flash` / `restore` | 41 / 42 / 43 | experimental: Kalico on the main and nozzle MCUs, built on the host, flashed and restored with Creality's tools |
 
 Updates, restores and Klipper restarts are refused while a print is running or paused. Every entry and its options: [menu reference](https://mztechnology97.github.io/K2-OpenHost/helper/menu/), [doctor](https://mztechnology97.github.io/K2-OpenHost/helper/doctor/), [T113 bootstrap](https://mztechnology97.github.io/K2-OpenHost/T113_BOOTSTRAP/), [updates and releases](https://mztechnology97.github.io/K2-OpenHost/installation/updates/), [backup](https://mztechnology97.github.io/K2-OpenHost/installation/backup/).
 
