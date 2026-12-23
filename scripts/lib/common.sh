@@ -33,6 +33,8 @@ CARTOGRAPHER_REPO="${CARTOGRAPHER_REPO:-https://github.com/Cartographer3D/cartog
 LEGACY_CARTOGRAPHER_DIR="${HOME}/cartographer3d-plugin-k2openhost"
 SHAKETUNE_REPO="${SHAKETUNE_REPO:-https://github.com/Frix-x/klippain-shaketune.git}"
 SHAKETUNE_DIR="${SHAKETUNE_DIR:-${HOME}/klippain_shaketune}"
+VIRTUAL_PINS_REPO="${VIRTUAL_PINS_REPO:-https://github.com/pedrolamas/klipper-virtual-pins.git}"
+VIRTUAL_PINS_DIR="${VIRTUAL_PINS_DIR:-${HOME}/klipper-virtual-pins}"
 TIMELAPSE_REPO="${TIMELAPSE_REPO:-https://github.com/mainsail-crew/moonraker-timelapse.git}"
 TIMELAPSE_DIR="${TIMELAPSE_DIR:-${HOME}/moonraker-timelapse}"
 CROWSNEST_REPO="${CROWSNEST_REPO:-https://github.com/mainsail-crew/crowsnest.git}"
@@ -127,7 +129,7 @@ apt_install() {
         APT_UPDATED=1
     fi
     info "apt-get install ${missing[*]}"
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}"
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}" >/dev/null
 }
 
 # --- git ---------------------------------------------------------------------

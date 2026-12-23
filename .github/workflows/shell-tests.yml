@@ -32,3 +32,5 @@ jobs:
         run: bash tests/test_host_fan.sh
       - name: Kalico MCU firmware tests
         run: bash tests/test_t113_mcu_kalico.sh
+      - name: Shake&Tune install tests
+        run: bash tests/test_shaketune.sh

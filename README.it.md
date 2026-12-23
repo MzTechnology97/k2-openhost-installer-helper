@@ -28,9 +28,9 @@ git clone https://github.com/MzTechnology97/k2-openhost-installer-helper.git ~/k
 ~/k2-openhost-installer-helper/helper.sh
 ```
 
-Scegli **1) Full install**, riavvia, collega la K2 ed esegui `~/k2-openhost-installer-helper/helper.sh doctor`. Poi apri `http://<nome-o-ip-dell-host>/`.
+Scegli **1) Full install** e riavvia l'host. Collega la K2, prepara il suo slot B dal menu (da 23 a 27) ed esegui `~/k2-openhost-installer-helper/helper.sh doctor`. Mainsail è su `http://<nome-o-ip-dell-host>/`; finché il lato stampante non è pronto mostra la stampante scollegata.
 
-La guida completa, dalla preparazione della scheda SD alla prima stampa, è nella wiki: [installazione](https://mztechnology97.github.io/K2-OpenHost/it/installation/). Lo stack software è quello che gira ogni giorno sulla K2 Pro di riferimento con un CM5; un'installazione completa su un host nuovo non è ancora stata ripetuta da capo, quindi tieni la configurazione attuale finché la nuova non funziona.
+La guida completa, dalla preparazione della scheda SD alla prima stampa, è nella wiki: [installazione](https://mztechnology97.github.io/K2-OpenHost/it/installation/). Lo stack software è quello che gira ogni giorno sulla K2 Pro di riferimento con un CM5. L'installazione completa è provata su sistemi Debian 13 (trixie) e Debian 12 (bookworm) puliti, senza stampante ([`tests/fresh-install/run.sh`](tests/fresh-install/run.sh), a ogni modifica e ogni settimana); non è stata ripetuta su una scheda nuova collegata a una stampante, quindi tieni la configurazione attuale finché la nuova non funziona.
 
 ## Cosa installa
 
@@ -38,7 +38,7 @@ La guida completa, dalla preparazione della scheda SD alla prima stampa, è nell
 - **Kalico** [`k2-pro-openhost`](https://github.com/MzTechnology97/kalico-k2pro) con il profilo della K2 Pro, un controllo all'avvio che aspetta i canali del gadget, e KAMP (già incluso in Kalico).
 - **Moonraker** e **Mainsail K2-OpenHost** (pannello della CFS, libreria filamenti, mappatura di stampa, pannello dei motori) dietro nginx.
 - Con l'installazione completa: Moonraker timelapse e Klippain Shake&Tune.
-- Opzionali: Cartographer3D (plugin ufficiale), Crowsnest con la correzione per la telecamera Creality, la MCU dell'host, la ventola del CM5 da Klipper, Spoolman, Mobileraker, OctoEverywhere.
+- Opzionali: Cartographer3D (plugin ufficiale), Crowsnest con la correzione per la telecamera Creality, la MCU dell'host, la ventola del CM5 da Klipper, l'interruttore dell'axis twist in Mainsail (klipper-virtual-pins), Spoolman, Mobileraker, OctoEverywhere.
 
 I file esistenti non vengono mai sovrascritti: le cartelle vengono rinominate con la data, i file salvati, e un file del profilo più recente viene scritto accanto al tuo come `.k2oh-new`.
 

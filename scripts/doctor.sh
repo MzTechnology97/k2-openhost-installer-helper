@@ -82,7 +82,7 @@ readers=0
 for proc in /proc/[0-9]*; do
     pid="${proc#/proc/}"
     [[ "$pid" == "$$" ]] && continue
-    cmd="$(tr '\0' ' ' <"$proc/cmdline" 2>/dev/null)" || continue
+    cmd="$({ tr '\0' ' ' <"$proc/cmdline"; } 2>/dev/null)" || continue
     [[ -n "$cmd" && "$cmd" != *klippy* ]] || continue
     hit=""
     if [[ -r "$proc/fd" ]]; then
@@ -169,7 +169,9 @@ fi
 
 step "Klipper and the CFS"
 info_json="$(curl -fsS --max-time 3 http://127.0.0.1:7125/printer/info 2>/dev/null || true)"
-if [[ -z "$info_json" ]]; then
+if [[ -z "$info_json" ]] && curl -fsS --max-time 3 http://127.0.0.1:7125/server/info >/dev/null 2>&1; then
+    bad "Klipper is not connected to Moonraker: with the K2 not connected (T113 gadget above) it waits for the channels; otherwise see $LOGS_DIR/klippy.log"
+elif [[ -z "$info_json" ]]; then
     bad "Moonraker API not reachable on port 7125"
 else
     state="$(python3 -c 'import json,sys;r=json.load(sys.stdin)["result"];print(r["state"]+": "+r.get("state_message","").splitlines()[0] if r.get("state_message") else r["state"])' <<<"$info_json" 2>/dev/null)"
