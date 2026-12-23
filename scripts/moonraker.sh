@@ -41,7 +41,7 @@ EOF
     # Services Moonraker may restart from the UI and the update manager.
     local asvc="$PRINTER_DATA/moonraker.asvc" name
     touch "$asvc"
-    for name in klipper moonraker klipper_mcu crowsnest; do
+    for name in klipper moonraker klipper-mcu crowsnest; do
         grep -qx "$name" "$asvc" || echo "$name" >> "$asvc"
     done
     mark_installed moonraker

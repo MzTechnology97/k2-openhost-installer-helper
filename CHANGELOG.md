@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **The full install works on a new host before the printer is connected** (the order of the guide). Found by running it on clean Debian 12 and 13 systems:
+  - Shake&Tune's own installer ends by restarting Klipper, which fails while the K2 is not connected (the start gate times out). That stopped the full install without a summary and without `shaketune.cfg`. The step now goes on when only the restart failed, and it refuses during a print.
+  - Moonraker is restarted after Mainsail is installed: it had started before `~/mainsail` existed and reported a failed Mainsail updater.
+  - The summary says what to do next: reboot, connect the K2, prepare slot B.
+  - `klipper-mcu` is in Moonraker's allowed services with its real unit name.
+  - The doctor tells Klipper not connected from Moonraker not reachable.
+  - Tests: `tests/fresh-install/run.sh` runs the whole install in a clean Debian container, on every change and every week; `tests/test_shaketune.sh`.
+- **Axis twist switch in Mainsail (`install virtual-pins`, menu 37).** Installs pedrolamas/klipper-virtual-pins and includes the profile's `macros/openhost_controls.cfg`.
+- **Config:** also installs `macros/box_spool_profiles.cfg` (its include stays commented out).
+- `install cartographer` with `--yes` no longer includes `cartographer.cfg`: Klipper needs the probe connected and calibrated first.
+- Mobileraker and OctoEverywhere need a terminal: without one their installers asked the same question forever.
 - **Kalico MCU firmware from the published release (`t113 mcu-kalico download [TAG]`, menu 44).** Instead of `build`, it downloads `summary.json` and the two images of a kalico-k2pro release (default `mcu-fw-2026.12.19`, the images running on the reference K2 Pro since 2026-12-19) into `~/k2oh-mcu-kalico/out`, checks each SHA-256 against `summary.json` and accepts only one main and one nozzle Kalico image name. A failed download leaves the previous build in place. Nothing is flashed: `flash` works as after a build. Tests: `tests/test_t113_mcu_kalico.sh`.
 - **Experimental: Kalico on the main and nozzle MCUs (`t113 mcu-kalico`, menu 41-43).**
   - `build` copies the stock `mcu0_120_G32` and `noz0_130_G30` files from the printer's staged firmware set and runs Kalico's `scripts/k2_mcu_firmware.py` (kalico-k2pro). It installs `gcc-arm-none-eabi` when missing and writes `~/k2oh-mcu-kalico/out`. Nothing is flashed.

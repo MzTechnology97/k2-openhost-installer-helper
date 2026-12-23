@@ -154,6 +154,8 @@ install_core() {
     run config.sh install
     run moonraker.sh install
     run mainsail.sh install
+    # Moonraker started before Mainsail existed and skipped its updater.
+    restart_service moonraker
     step "Starting Klipper"
     # --no-block: the start gate waits up to 60 s for the K2 gadget channels.
     sudo systemctl restart --no-block klipper
@@ -173,9 +175,12 @@ summary() {
     ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
     info "Mainsail:  http://${ip:-<host-ip>}/"
     info "Check:     $HELPER_DIR/helper.sh doctor"
-    info "If you were added to the dialout/tty groups, reboot once before the first print."
-    info "Connect the host to the K2 service Micro-USB port with the T113 bridge running;"
-    info "Klipper waits up to 60 s for the three gadget channels at every start."
+    info "Next:"
+    info "  1. reboot this host once: sudo reboot"
+    info "  2. connect it to the K2's service Micro-USB port with a data cable"
+    info "  3. prepare the printer from the menu: 23 check, 24 install, 26 trial boot, 27 keep"
+    info "Until step 3 is done Klipper keeps waiting for the K2 and Mainsail shows it disconnected."
+    info "Guide: https://mztechnology97.github.io/K2-OpenHost/installation/printer/"
 }
 
 header() {
@@ -184,7 +189,7 @@ header() {
     printf '%s   K2-OpenHost Installer Helper %s%s\n' "$C_WHITE" "$VERSION" "$C_NC"
     printf '%s   External Linux host for the Creality K2 Pro%s\n' "$C_DIM" "$C_NC"
     printf '%s======================================================%s\n' "$C_WHITE" "$C_NC"
-    printf '%s   EXPERIMENTAL - pending hardware tests%s\n' "$C_YELLOW" "$C_NC"
+    printf '%s   Experienced users only, at your own risk%s\n' "$C_YELLOW" "$C_NC"
     printf '   %s\n\n' "$(os_summary)"
 }
 
@@ -209,6 +214,7 @@ do_choice() {
         14) run extras.sh mobileraker ;;
         15) run extras.sh octoeverywhere ;;
         36) run extras.sh host-fan ;;
+        37) run extras.sh virtual-pins ;;
         16) run doctor.sh || true ;;
         17) run kalico.sh update; run moonraker.sh update; run mainsail.sh update ;;
         18) run config.sh diff | less -R ;;
@@ -263,6 +269,7 @@ menu() {
         item 14 "Mobileraker companion" "$(mark mobileraker)"
         item 15 "OctoEverywhere" "$(mark octoeverywhere)"
         item 36 "Host fan from Klipper" "CM5 fan header, [host_fan] $(mark host-fan)"
+        item 37 "Mainsail axis twist switch" "klipper-virtual-pins $(mark virtual-pins)"
         echo
         printf '  %s[Maintenance]%s\n' "$C_WHITE" "$C_NC"
         item 16 "Doctor" "read-only health check"
@@ -370,8 +377,8 @@ Usage: ./helper.sh [--yes] [command]
   install core        host prep, Kalico, K2 Pro config, Moonraker, Mainsail
   install <part>      system | kalico | config | moonraker | mainsail |
                       cartographer | shaketune | timelapse | crowsnest |
-                      creality-cam | host-fan | hostmcu | spoolman |
-                      mobileraker | octoeverywhere
+                      creality-cam | host-fan | hostmcu | virtual-pins |
+                      spoolman | mobileraker | octoeverywhere
   update              Kalico, Moonraker and Mainsail
   doctor              read-only health check
   health              doctor + report to the Klipper console (also runs by itself
@@ -421,7 +428,7 @@ main() {
                 full) install_full; summary ;;
                 core) install_core; summary ;;
                 system|kalico|config|moonraker|mainsail) run "$2.sh" install ;;
-                cartographer|shaketune|timelapse|crowsnest|creality-cam|host-fan|hostmcu|spoolman|mobileraker|octoeverywhere) run extras.sh "$2" ;;
+                cartographer|shaketune|timelapse|crowsnest|creality-cam|host-fan|hostmcu|virtual-pins|spoolman|mobileraker|octoeverywhere) run extras.sh "$2" ;;
                 *) usage; return 2 ;;
             esac ;;
         update) require_sudo; run kalico.sh update; run moonraker.sh update; run mainsail.sh update ;;

@@ -3,6 +3,7 @@
 #   hostmcu       Klipper Linux host MCU ([mcu rpi]: host GPIO/ADXL, CM5 temperature)
 #   cartographer  Cartographer3D plugin, official (direct USB to the host)
 #   shaketune     Klippain Shake&Tune resonance tools
+#   virtual-pins  klipper-virtual-pins: the Axis Twist Compensation switch in Mainsail
 #   timelapse     Moonraker timelapse (the K2 profile ships its macros)
 #   crowsnest     webcam streaming (with creality-cam when the K2 camera is connected)
 #   creality-cam  crowsnest settings for the K2 Plus 1080p chamber camera (Creality CAM)
@@ -111,7 +112,8 @@ info_tags:
 EOF
     info "Connect Cartographer to a host USB port: the udev rule names it /dev/k2-cartographer."
     info "PRTouch stays the validated probe; enable Cartographer only after its own tests."
-    if confirm "Include cartographer.cfg in printer.cfg now?" n; then
+    # Not with --yes: Klipper needs the probe configured and calibrated first.
+    if [[ "$ASSUME_YES" != "1" ]] && confirm "Include cartographer.cfg in printer.cfg now?" n; then
         add_include "$(printer_file cartographer.cfg)"
     fi
     mark_installed cartographer
@@ -119,8 +121,20 @@ EOF
 
 shaketune() {
     step "Klippain Shake&Tune"
+    # Its installer restarts Klipper.
+    guard_not_printing
     clone_or_update "$SHAKETUNE_REPO" "$SHAKETUNE_DIR" main
-    bash "$SHAKETUNE_DIR/install.sh"
+    if ! bash "$SHAKETUNE_DIR/install.sh"; then
+        # The installer ends by restarting Klipper, which fails while the K2 is
+        # not connected (the start gate times out): the normal case on a new
+        # host. Anything else is a real failure.
+        [[ -e "$KLIPPER_DIR/klippy/extras/shaketune" ]] \
+            && "$KLIPPY_ENV/bin/pip" install -q -r "$SHAKETUNE_DIR/requirements.txt" \
+            && has_section "$(moonraker_conf)" "update_manager Klippain-ShakeTune" \
+            || die "the Shake&Tune installer failed (see the messages above)"
+        info "Shake&Tune is installed; Klipper did not restart because the K2 is not connected yet"
+        restart_service moonraker
+    fi
     if [[ ! -f "$CONFIG_DIR/shaketune.cfg" ]]; then
         cat > "$CONFIG_DIR/shaketune.cfg" <<'EOF'
 # Klippain Shake&Tune (https://github.com/Frix-x/klippain-shaketune)
@@ -131,6 +145,19 @@ EOF
     fi
     add_include shaketune.cfg
     mark_installed shaketune
+}
+
+# macros/openhost_controls.cfg puts the START_PRINT axis twist switch in
+# Mainsail's Miscellaneous panel; it needs this third-party Klipper module.
+virtual_pins() {
+    step "klipper-virtual-pins (Mainsail switches)"
+    [[ -d "$KLIPPER_DIR/klippy/extras" ]] || die "install Kalico first"
+    clone_or_update "$VIRTUAL_PINS_REPO" "$VIRTUAL_PINS_DIR" main
+    ln -sfn "$VIRTUAL_PINS_DIR/virtual_pins.py" "$KLIPPER_DIR/klippy/extras/virtual_pins.py"
+    ok "linked in klippy/extras"
+    add_include "$(printer_file openhost_controls.cfg)"
+    info "Restart Klipper to apply, not during a print."
+    mark_installed virtual-pins
 }
 
 timelapse() {
@@ -224,6 +251,7 @@ EOF
 
 mobileraker() {
     step "Mobileraker companion"
+    [[ -t 0 ]] || die "its installer asks questions: run it in a terminal"
     clone_or_update "https://github.com/Clon1998/mobileraker_companion.git" "$HOME/mobileraker_companion" main
     "$HOME/mobileraker_companion/scripts/install.sh"
     mark_installed mobileraker
@@ -231,6 +259,7 @@ mobileraker() {
 
 octoeverywhere() {
     step "OctoEverywhere"
+    [[ -t 0 ]] || die "its installer asks questions: run it in a terminal"
     clone_or_update "https://github.com/QuinnDamerell/OctoPrint-OctoEverywhere.git" "$HOME/octoeverywhere"
     (cd "$HOME/octoeverywhere" && ./install.sh)
     mark_installed octoeverywhere
@@ -315,6 +344,7 @@ fi
 case "${1:-}" in
     hostmcu|cartographer|shaketune|timelapse|crowsnest|spoolman|mobileraker|octoeverywhere) "$1" ;;
     creality-cam) creality_cam ;;
+    virtual-pins) virtual_pins ;;
     host-fan) host_fan ;;
-    *) die "usage: $0 hostmcu|cartographer|shaketune|timelapse|crowsnest|creality-cam|host-fan|spoolman|mobileraker|octoeverywhere" ;;
+    *) die "usage: $0 hostmcu|cartographer|shaketune|virtual-pins|timelapse|crowsnest|creality-cam|host-fan|spoolman|mobileraker|octoeverywhere" ;;
 esac

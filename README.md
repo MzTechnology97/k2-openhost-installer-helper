@@ -28,9 +28,9 @@ git clone https://github.com/MzTechnology97/k2-openhost-installer-helper.git ~/k
 ~/k2-openhost-installer-helper/helper.sh
 ```
 
-Choose **1) Full install**, reboot, connect the K2 and run `~/k2-openhost-installer-helper/helper.sh doctor`. Then open `http://<host-name-or-ip>/`.
+Choose **1) Full install** and reboot the host. Connect the K2, prepare its slot B from the menu (23 to 27) and run `~/k2-openhost-installer-helper/helper.sh doctor`. Mainsail is at `http://<host-name-or-ip>/`; until the printer side is ready it shows the printer as disconnected.
 
-The full guide, from flashing the SD card to the first print, is in the wiki: [installation](https://mztechnology97.github.io/K2-OpenHost/installation/). The software stack is the one running every day on the reference K2 Pro with a CM5; a complete install on a fresh host has not been repeated end to end yet, so keep your current setup until the new one works.
+The full guide, from flashing the SD card to the first print, is in the wiki: [installation](https://mztechnology97.github.io/K2-OpenHost/installation/). The software stack is the one running every day on the reference K2 Pro with a CM5. The full install is tested on clean Debian 13 (trixie) and Debian 12 (bookworm) systems without a printer ([`tests/fresh-install/run.sh`](tests/fresh-install/run.sh), on every change and every week); it has not been repeated on a new board connected to a printer, so keep your current setup until the new one works.
 
 ## What it installs
 
@@ -38,7 +38,7 @@ The full guide, from flashing the SD card to the first print, is in the wiki: [i
 - **Kalico** [`k2-pro-openhost`](https://github.com/MzTechnology97/kalico-k2pro) with the K2 Pro profile, a start gate that waits for the gadget channels, and KAMP (built into Kalico).
 - **Moonraker** and **Mainsail K2-OpenHost** (CFS panel, filament library, print mapping, motor panel) behind nginx.
 - With the full install: Moonraker timelapse and Klippain Shake&Tune.
-- Optional: Cartographer3D (official plugin), Crowsnest with the Creality chamber camera fix, the host MCU, the CM5 fan from Klipper, Spoolman, Mobileraker, OctoEverywhere.
+- Optional: Cartographer3D (official plugin), Crowsnest with the Creality chamber camera fix, the host MCU, the CM5 fan from Klipper, the axis twist switch in Mainsail (klipper-virtual-pins), Spoolman, Mobileraker, OctoEverywhere.
 
 Existing files are never overwritten: folders are renamed with a date, files are backed up, and a newer profile file is written next to yours as `.k2oh-new`.
 

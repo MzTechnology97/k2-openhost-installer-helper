@@ -1,0 +1,19 @@
+name: fresh-install
+# The full install on a clean Debian, also every week: it depends on
+# Moonraker, Shake&Tune, moonraker-timelapse and PyPI.
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"
+jobs:
+  full-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        base: ["debian:trixie", "debian:bookworm"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/fresh-install/run.sh "${{ matrix.base }}"
