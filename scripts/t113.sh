@@ -10,7 +10,7 @@
 #   mcu-fw ARGS   run k2oh-mcu-fw on the printer (update, list, status, ...);
 #                 custom --cfs-image paths are local CM5 files and are uploaded
 #                 to the T113 after SHA-256 verification
-#   mcu-kalico build|flash|restore|status
+#   mcu-kalico build|download [TAG]|flash|restore|status
 #                 EXPERIMENTAL: build Kalico for the main and nozzle MCUs on
 #                 this host, flash it through k2oh-mcu-fw, or flash the stock
 #                 Creality files back
@@ -833,6 +833,8 @@ cmd_update() {
 MCU_LIBRARY="/mnt/UDISK/.k2openhost/mcu-fw"
 KALICO_FW_DIR="${K2OH_KALICO_FW_DIR:-${HOME}/k2oh-mcu-kalico}"
 KALICO_BOOTS=(mcu0_120_G32 noz0_130_G30)
+KALICO_RELEASE_URL="${K2OH_KALICO_RELEASE_URL:-https://github.com/MzTechnology97/kalico-k2pro/releases/download}"
+KALICO_RELEASE_TAG="mcu-fw-2026.12.19"
 
 kalico_staged_set() { t113_ssh "cat '$MCU_LIBRARY/staged' 2>/dev/null" || true; }
 
@@ -868,9 +870,9 @@ kalico_set_name() {
 }
 
 kalico_built() {
-    # Prints "<file> <sha256>" for main then nozzle, from the last build
-    local summary="$KALICO_FW_DIR/out/summary.json"
-    [[ -f "$summary" ]] || die "no build yet: run '$0 mcu-kalico build' first"
+    # Prints "<file> <sha256>" for main then nozzle, from the last build or download
+    local summary="${1:-$KALICO_FW_DIR/out/summary.json}"
+    [[ -f "$summary" ]] || die "no build yet: run '$0 mcu-kalico build' or 'download' first"
     python3 - "$summary" <<'EOF'
 import json, sys
 s = json.load(open(sys.argv[1]))
@@ -899,6 +901,32 @@ mcu_kalico_build() {
     step "Building Kalico for the main and nozzle MCUs from $KLIPPER_DIR"
     rm -rf "$KALICO_FW_DIR/out"
     nice -n 19 python3 "$script" --stock-dir "$stock_dir" --out "$KALICO_FW_DIR/out"
+    ok "images in $KALICO_FW_DIR/out; nothing was flashed ('$0 mcu-kalico flash')"
+}
+
+mcu_kalico_download() {
+    # The release's two images replace the last build in $KALICO_FW_DIR/out
+    local tag="${1:-$KALICO_RELEASE_TAG}" tmp built f sha
+    [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected release tag '$tag'"
+    tmp="$KALICO_FW_DIR/download.tmp"
+    rm -rf "$tmp"
+    mkdir -p "$tmp"
+    step "Downloading the Kalico MCU firmware $tag"
+    curl -fsSL --max-time 60 -o "$tmp/summary.json" "$KALICO_RELEASE_URL/$tag/summary.json" \
+        || { rm -rf "$tmp"; die "cannot download $tag/summary.json"; }
+    built="$(kalico_built "$tmp/summary.json")" || { rm -rf "$tmp"; die "bad summary.json in $tag"; }
+    # one main + one nozzle Kalico image, plain file names only
+    ( kalico_set_name "$(awk 'NR==1{print $1}' <<<"$built")" "$(awk 'NR==2{print $1}' <<<"$built")" >/dev/null ) \
+        || { rm -rf "$tmp"; die "unexpected image names in $tag"; }
+    while read -r f sha; do
+        curl -fsSL --max-time 120 -o "$tmp/$f" "$KALICO_RELEASE_URL/$tag/$f" \
+            || { rm -rf "$tmp"; die "cannot download $f"; }
+        [[ "$(sha256sum "$tmp/$f" | awk '{print $1}')" == "$sha" ]] \
+            || { rm -rf "$tmp"; die "$f does not match its SHA-256"; }
+        info "$f"
+    done <<<"$built"
+    rm -rf "$KALICO_FW_DIR/out"
+    mv "$tmp" "$KALICO_FW_DIR/out"
     ok "images in $KALICO_FW_DIR/out; nothing was flashed ('$0 mcu-kalico flash')"
 }
 
@@ -1003,6 +1031,7 @@ mcu_kalico_restore() {
 cmd_mcu_kalico() {
     case "${1:-}" in
         build) mcu_kalico_build ;;
+        download) mcu_kalico_download "${2:-}" ;;
         flash) mcu_kalico_flash ;;
         restore) mcu_kalico_restore ;;
         status)
@@ -1013,7 +1042,7 @@ cmd_mcu_kalico() {
             connect
             t113_ssh "k2oh-mcu-fw status"
             ;;
-        *) die "usage: $0 mcu-kalico build|flash|restore|status" ;;
+        *) die "usage: $0 mcu-kalico build|download [TAG]|flash|restore|status" ;;
     esac
 }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Kalico MCU firmware from the published release (`t113 mcu-kalico download [TAG]`, menu 44).** Instead of `build`, it downloads `summary.json` and the two images of a kalico-k2pro release (default `mcu-fw-2026.12.19`, the images running on the reference K2 Pro since 2026-12-19) into `~/k2oh-mcu-kalico/out`, checks each SHA-256 against `summary.json` and accepts only one main and one nozzle Kalico image name. A failed download leaves the previous build in place. Nothing is flashed: `flash` works as after a build. Tests: `tests/test_t113_mcu_kalico.sh`.
 - **Experimental: Kalico on the main and nozzle MCUs (`t113 mcu-kalico`, menu 41-43).**
   - `build` copies the stock `mcu0_120_G32` and `noz0_130_G30` files from the printer's staged firmware set and runs Kalico's `scripts/k2_mcu_firmware.py` (kalico-k2pro). It installs `gcc-arm-none-eabi` when missing and writes `~/k2oh-mcu-kalico/out`. Nothing is flashed.
   - `flash` makes a firmware set `kalico-<main>-<nozzle>` in the printer's library: a copy of the stock set with the two files replaced, SHA-256 checked after upload, with a manifest that records its base. It stages the set and applies it through `mcu-fw apply`, which stops Klipper only when idle and runs Creality's own updater. It needs the typed confirmation `FLASH KALICO MCU`; `--yes` does not cover it.

@@ -233,6 +233,7 @@ do_choice() {
         41) run t113.sh mcu-kalico build ;;
         42) run t113.sh mcu-kalico flash ;;
         43) run t113.sh mcu-kalico restore ;;
+        44) run t113.sh mcu-kalico download ;;
         0|q|Q) exit 0 ;;
         *) warn "invalid choice" ;;
     esac
@@ -295,6 +296,7 @@ menu() {
         item 41 "Build Kalico MCU firmware" "main + nozzle boards, on this host; flashes nothing"
         item 42 "Flash Kalico MCU firmware" "last build, via k2oh-mcu-fw; explicit disclaimer required"
         item 43 "Restore stock MCU firmware" "Creality's main + nozzle files back"
+        item 44 "Download Kalico MCU firmware" "published release instead of 41; flashes nothing"
         echo
         item 0 "Exit"
         echo
@@ -379,7 +381,8 @@ Usage: ./helper.sh [--yes] [command]
   t113 <command>      printer T113 bootstrap: check | install | status | boot-b |
                       commit | boot-a | host [IP] | mcu-fw <args> | link |
                       update [--revert] |
-                      mcu-kalico build|flash|restore|status (experimental)
+                      mcu-kalico build|download|flash|restore|status
+                      (experimental)
   release status      installed versions against the K2-OpenHost release
                       (component commits validated together)
   release apply [--t113]
