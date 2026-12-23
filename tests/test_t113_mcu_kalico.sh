@@ -70,4 +70,50 @@ printf 'tampered' > "$TMP/fw/out/noz0_130_G30-kal0_2bb_d23.bin"
   mcu_kalico_restore
 ) >/dev/null 2>&1 && fail_test "restore without a Kalico set"
 
+# Download: a release whose files match summary.json replaces out/
+REL="$TMP/release/mcu-fw-test"
+mkdir -p "$REL"
+printf 'main-r' > "$REL/mcu0_120_G32-kal0_aaa_bbb.bin"
+printf 'nozzle-r' > "$REL/noz0_130_G30-kal0_ccc_ddd.bin"
+make_summary() {
+python3 - "$REL" "$1" "$2" <<'EOF'
+import hashlib, json, os, sys
+d, main, nozzle = sys.argv[1:4]
+s = {}
+for t, f in (("main", main), ("nozzle", nozzle)):
+    p = os.path.join(d, f)
+    sha = hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.exists(p) else "0" * 64
+    s[t] = {"file": f, "sha256": sha}
+json.dump(s, open(os.path.join(d, "summary.json"), "w"))
+EOF
+}
+fake_curl() {
+  # curl -fsSL --max-time N -o DEST URL: serve URL from $TMP/release
+  local dest="$5" url="$6"
+  cp "$TMP/release/${url#"$KALICO_RELEASE_URL"/}" "$dest" 2>/dev/null
+}
+make_summary mcu0_120_G32-kal0_aaa_bbb.bin noz0_130_G30-kal0_ccc_ddd.bin
+(
+  curl() { fake_curl "$@"; }
+  mcu_kalico_download mcu-fw-test >/dev/null 2>&1
+) || fail_test "download refused a good release"
+[[ "$(cat "$TMP/fw/out/noz0_130_G30-kal0_ccc_ddd.bin")" == "nozzle-r" ]] || fail_test "download did not replace out/"
+[[ "$(kalico_built | awk '{print $1}' | tr '\n' ' ')" == "mcu0_120_G32-kal0_aaa_bbb.bin noz0_130_G30-kal0_ccc_ddd.bin " ]] \
+    || fail_test "flash would not use the download"
+
+# A file that does not match its hash, or a path in the summary, leaves out/ alone
+printf 'tampered' > "$REL/mcu0_120_G32-kal0_aaa_bbb.bin"
+(
+  curl() { fake_curl "$@"; }
+  mcu_kalico_download mcu-fw-test
+) >/dev/null 2>&1 && fail_test "tampered download accepted"
+printf 'main-r' > "$REL/mcu0_120_G32-kal0_aaa_bbb.bin"
+make_summary ../mcu0_120_G32-kal0_aaa_bbb.bin noz0_130_G30-kal0_ccc_ddd.bin
+(
+  curl() { fake_curl "$@"; }
+  mcu_kalico_download mcu-fw-test
+) >/dev/null 2>&1 && fail_test "path in summary accepted"
+[[ "$(cat "$TMP/fw/out/mcu0_120_G32-kal0_aaa_bbb.bin")" == "main-r" ]] || fail_test "failed download touched out/"
+( mcu_kalico_download '../x' ) >/dev/null 2>&1 && fail_test "bad tag accepted"
+
 echo "mcu-kalico tests passed"

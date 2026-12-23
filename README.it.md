@@ -54,7 +54,7 @@ I file esistenti non vengono mai sovrascritti: le cartelle vengono rinominate co
 | `./helper.sh t113 install` | 24 | scrive lo slot B sulla T113 (stampante ferma) |
 | `./helper.sh t113 update` | 33 | aggiorna i programmi di K2-OpenHost sullo slot B |
 | `./helper.sh t113 mcu-fw update` | 31 | firmware di MCU, motori e CFS con gli strumenti di Creality |
-| `./helper.sh t113 mcu-kalico build` / `flash` / `restore` | 41 / 42 / 43 | sperimentale: Kalico sulle MCU principale e nozzle, compilato sull'host, flashato e ripristinato con gli strumenti di Creality |
+| `./helper.sh t113 mcu-kalico build` o `download` / `flash` / `restore` | 41 o 44 / 42 / 43 | sperimentale: Kalico sulle MCU principale e nozzle, compilato sull'host o scaricato dalla release pubblicata, flashato e ripristinato con gli strumenti di Creality |
 
 Aggiornamenti, ripristini e riavvii di Klipper vengono rifiutati durante una stampa o una pausa. Tutte le voci e le loro opzioni: [riferimento del menu](https://mztechnology97.github.io/K2-OpenHost/it/helper/menu/), [doctor](https://mztechnology97.github.io/K2-OpenHost/it/helper/doctor/), [bootstrap della T113](https://mztechnology97.github.io/K2-OpenHost/it/T113_BOOTSTRAP/), [aggiornamenti e release](https://mztechnology97.github.io/K2-OpenHost/it/installation/updates/), [backup](https://mztechnology97.github.io/K2-OpenHost/it/installation/backup/).
 
